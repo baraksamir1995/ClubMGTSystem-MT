@@ -8,7 +8,9 @@ export async function GET() {
   if (resolved.response) return resolved.response;
   const { token } = resolved;
 
-  const res = await laravelApi('/members?per_page=9999', token);
+  // Slim picker list (no phone / DOB / gender) — the members list itself is
+  // capped at 100 per page so it can't be used as a bulk export.
+  const res = await laravelApi('/member-picker', token);
   const json = await res.json();
   if (!res.ok) return NextResponse.json({ error: json.error ?? 'Failed' }, { status: res.status });
 
@@ -16,10 +18,10 @@ export async function GET() {
   const members = rawMembers.map((m: any) => ({
     id: m.id,
     member_number: String(m.member_number ?? ''),
-    full_name: m.user?.full_name ?? m.full_name ?? null,
-    email: m.user?.email ?? m.email ?? null,
-    phone: m.user?.phone ?? m.phone ?? null,
-    photo_url: m.user?.photo_url ?? m.photo_url ?? null,
+    full_name: m.full_name ?? null,
+    email: m.email ?? null,
+    phone: null,
+    photo_url: m.photo_url ?? null,
   }));
 
   return NextResponse.json({ members });

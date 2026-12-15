@@ -77,9 +77,59 @@ class MemberController extends Controller
             default => $query->orderBy('created_at', 'desc'),
         };
 
-        $members = $query->paginate($request->query('per_page', 25));
+        // Capped so the list can't be used as a one-request bulk dump of the
+        // whole gym (contact details, DOB, gender) — which would bypass the
+        // super-admin "Allow Members Export" switch. Pickers that need every
+        // member use picker() below, which carries far fewer fields.
+        $perPage = max(1, min((int) $request->query('per_page', 25), self::MAX_PER_PAGE));
+        $members = $query->paginate($perPage);
 
         return response()->json($members);
+    }
+
+    private const MAX_PER_PAGE = 100;
+
+    /**
+     * Every member of the gym for dashboard pickers and lookups (attendance,
+     * payments, class bookings). Deliberately slim: identity + the active
+     * plan the pickers show — no phone, date of birth or gender.
+     */
+    public function picker(Request $request): JsonResponse
+    {
+        $query = GymMember::where('gym_id', $request->user()->gym_id)
+            ->whereNull('deleted_at')
+            ->with([
+                'user:id,full_name,email,photo_url',
+                'memberships' => fn ($q) => $q->where('status', 'active'),
+                'memberships.plan:id,name,plan_type,price,currency',
+            ])
+            ->orderBy('created_at', 'desc');
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        $members = $query->get()->map(function (GymMember $m) {
+            $active = $m->memberships->first();
+
+            return [
+                'id' => $m->id,
+                'member_number' => $m->member_number,
+                'status' => $m->status,
+                'full_name' => $m->user?->full_name,
+                'email' => $m->user?->email,
+                'photo_url' => $m->user?->photo_url,
+                'active_membership_id' => $active?->id,
+                'plan' => $active?->plan ? [
+                    'name' => $active->plan->name,
+                    'plan_type' => $active->plan->plan_type,
+                    'price' => $active->plan->price,
+                    'currency' => $active->plan->currency,
+                ] : null,
+            ];
+        });
+
+        return response()->json(['data' => $members]);
     }
 
     public function show(Request $request, string $id): JsonResponse

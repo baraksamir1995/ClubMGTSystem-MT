@@ -10,7 +10,9 @@ import 'gym_suspension.dart';
 /// the app underneath stays mounted (so state survives a reactivation) but
 /// gets no taps, no semantics and no animations. Being above the Navigator,
 /// no route, deep link or back gesture can surface past it, and it has no
-/// close affordance — only "Try again" (re-checks the server) and "Sign out".
+/// close affordance — only "Try again" (re-checks the server), "Sign out"
+/// and "Delete account" (a user right the backend keeps open while the gym
+/// is suspended; the profile screen is unreachable from here).
 /// The backend rejects the gym's API calls independently.
 class GymSuspensionGate extends StatelessWidget {
   const GymSuspensionGate({super.key, required this.child});
@@ -54,6 +56,23 @@ class _SuspendedScreen extends StatefulWidget {
 
 class _SuspendedScreenState extends State<_SuspendedScreen> {
   bool _busy = false;
+  // Inline two-step confirm: the gate sits above the Navigator, so it can't
+  // open a dialog.
+  bool _confirmingDelete = false;
+  String? _deleteError;
+
+  Future<void> _deleteAccount() async {
+    setState(() {
+      _busy = true;
+      _deleteError = null;
+    });
+    final err = await context.read<AuthProvider>().deleteAccount();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _deleteError = err;
+    });
+  }
 
   Future<void> _retry() async {
     setState(() => _busy = true);
@@ -125,6 +144,56 @@ class _SuspendedScreenState extends State<_SuspendedScreen> {
                       child: Text(l10n.profileSignOut),
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  if (!_confirmingDelete)
+                    TextButton(
+                      onPressed: _busy ? null : () => setState(() => _confirmingDelete = true),
+                      style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                      child: Text(l10n.profileDeleteAccount),
+                    )
+                  else ...[
+                    Text(
+                      l10n.profileDeleteConfirmTitle,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${l10n.profileDeleteWarningPrefix}${l10n.profileDeleteWarningEmphasis}.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (_deleteError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _deleteError!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _busy ? null : () => setState(() {
+                              _confirmingDelete = false;
+                              _deleteError = null;
+                            }),
+                            child: Text(l10n.commonCancel),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
+                            onPressed: _busy ? null : _deleteAccount,
+                            child: Text(l10n.profileDeleteAccount),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

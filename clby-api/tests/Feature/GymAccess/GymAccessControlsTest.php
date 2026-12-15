@@ -120,6 +120,20 @@ class GymAccessControlsTest extends TestCase
             $t->timestampTz('created_at')->nullable();
         });
 
+        Schema::create('gym_saas_invoices', function ($t) {
+            $t->uuid('id')->primary();
+            $t->uuid('gym_id')->nullable();
+            $t->uuid('saas_tier_id')->nullable();
+            $t->decimal('amount', 10, 2)->nullable();
+            $t->string('currency')->default('EGP');
+            $t->string('status')->default('pending');
+            $t->timestampTz('billing_period_start')->nullable();
+            $t->timestampTz('billing_period_end')->nullable();
+            $t->timestampTz('paid_at')->nullable();
+            $t->timestampTz('created_at')->nullable();
+        });
+        (require database_path('migrations/2026_10_03_100000_create_saas_invoice_settlement_requests.php'))->up();
+
         (require database_path('migrations/2026_12_15_170203_add_access_controls_to_gyms.php'))->up();
     }
 
@@ -404,5 +418,53 @@ class GymAccessControlsTest extends TestCase
         $this->assertSame(0, DB::table('gym_control_events')->count());
 
         $this->patchJson("/api/super-admin/gyms/{$this->gymA}/features", [])->assertStatus(422);
+    }
+
+    /* ── Review fixes ───────────────────────────────────────────── */
+
+    public function test_suspended_owner_can_still_see_and_settle_platform_invoices(): void
+    {
+        $invoiceId = (string) Str::uuid();
+        DB::table('gym_saas_invoices')->insert([
+            'id' => $invoiceId, 'gym_id' => $this->gymA, 'status' => 'overdue',
+            'billing_period_start' => now()->subMonth(), 'billing_period_end' => now(), 'created_at' => now(),
+        ]);
+        // A 24h snooze from before the suspension must not hide it.
+        DB::table('gym_saas_invoices')->where('id', $invoiceId)->update(['reminder_dismissed_until' => now()->addDay()]);
+
+        $this->suspend($this->gymA)->assertOk();
+
+        Sanctum::actingAs($this->adminA);
+        $this->getJson('/api/billing/reminders')->assertOk()->assertJsonPath('data.0.id', $invoiceId);
+        $this->postJson("/api/billing/reminders/{$invoiceId}/settle")->assertSuccessful();
+        $this->assertSame('awaiting_confirmation', DB::table('gym_saas_invoices')->where('id', $invoiceId)->value('status'));
+
+        // Everything else in the gym stays blocked, and members still can't reach billing.
+        $this->getJson('/api/members')->assertForbidden()->assertJsonPath('code', 'GYM_SUSPENDED');
+        Sanctum::actingAs($this->memberA);
+        $this->getJson('/api/billing/reminders')->assertForbidden();
+    }
+
+    public function test_members_list_is_capped_and_picker_is_slim(): void
+    {
+        for ($i = 0; $i < 105; $i++) {
+            $uid = (string) Str::uuid();
+            DB::table('profiles')->insert(['id' => $uid, 'email' => "m{$i}@example.test", 'full_name' => "M{$i}", 'phone' => "PHONE-{$i}", 'role' => 'member', 'gym_id' => $this->gymA]);
+            DB::table('gym_members')->insert(['id' => (string) Str::uuid(), 'gym_id' => $this->gymA, 'user_id' => $uid, 'member_number' => (string) $i, 'status' => 'active']);
+        }
+
+        Sanctum::actingAs($this->adminA);
+        $this->getJson('/api/members?per_page=100000')->assertOk()->assertJsonCount(100, 'data')->assertJsonPath('per_page', 100);
+        $this->getJson('/api/exports/members?per_page=100000')->assertOk()->assertJsonCount(100, 'data');
+
+        $picker = $this->getJson('/api/member-picker')->assertOk()->assertJsonCount(105, 'data');
+        $row = $picker->json('data.0');
+        $this->assertArrayHasKey('full_name', $row);
+        $this->assertArrayNotHasKey('phone', $row);
+        $this->assertStringNotContainsString('PHONE-', $picker->getContent());
+
+        // Members can't use the picker; a suspension blocks it like everything else.
+        Sanctum::actingAs($this->memberA);
+        $this->getJson('/api/member-picker')->assertForbidden();
     }
 }

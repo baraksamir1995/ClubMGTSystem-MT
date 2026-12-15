@@ -116,7 +116,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // rejects this gym's calls with GYM_SUSPENDED.
   const membersExportEnabled = me?.gym_access?.members_export_enabled !== false;
   if (me?.gym_access?.status === 'suspended') {
-    return <GymSuspendedScreen membersExportEnabled={membersExportEnabled} />;
+    // Owner-only on the API too; staff just get the suspension notice.
+    const remindersData = me.role === 'gym_admin' ? await fetchApi('/billing/reminders', token) : null;
+    const reminders = Array.isArray(remindersData?.data) ? remindersData.data : [];
+    return <GymSuspendedScreen membersExportEnabled={membersExportEnabled} reminders={reminders} />;
   }
 
   // Get gym settings

@@ -23,7 +23,14 @@ export interface BillingReminder {
  * Dismiss snoozes that one reminder for 24h server-side, so it holds
  * across devices and staff sessions.
  */
-export default function PaymentReminderBanner({ initial }: { initial: BillingReminder[] }) {
+export default function PaymentReminderBanner({
+  initial,
+  allowDismiss = true,
+}: {
+  initial: BillingReminder[];
+  /** Off on the suspension screen, where the reminder is the way back in. */
+  allowDismiss?: boolean;
+}) {
   const t = useTranslations('billing.reminder');
   const tErr = useTranslations('common.errors');
   const locale = useLocale();
@@ -75,10 +82,12 @@ export default function PaymentReminderBanner({ initial }: { initial: BillingRem
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <Button size="sm" variant="ghost" title={t('dismissHint')}
-              disabled={busyId === r.id} onClick={() => act(r, 'dismiss')}>
-              {t('dismiss')}
-            </Button>
+            {allowDismiss && (
+              <Button size="sm" variant="ghost" title={t('dismissHint')}
+                disabled={busyId === r.id} onClick={() => act(r, 'dismiss')}>
+                {t('dismiss')}
+              </Button>
+            )}
             <Button size="sm" variant="primary"
               disabled={busyId === r.id} onClick={() => setConfirming(r)}>
               {t('iHavePaid')}

@@ -34,13 +34,17 @@ class BillingReminderController extends Controller
     {
         if ($denied = $this->denyUnlessOwner($request)) return $denied;
 
+        // While the gym is suspended the reminders are the owner's only way
+        // to report payment, so a 24h snooze must not hide them.
+        $suspended = \App\Support\GymAccess::isSuspended($request->user()->gym_id);
+
         $reminders = DB::table('gym_saas_invoices')
             ->where('gym_id', $request->user()->gym_id)
             ->whereIn('status', self::OUTSTANDING)
-            ->where(function ($q) {
+            ->when(! $suspended, fn ($query) => $query->where(function ($q) {
                 $q->whereNull('reminder_dismissed_until')
                   ->orWhere('reminder_dismissed_until', '<=', now());
-            })
+            }))
             ->orderBy('billing_period_start')
             ->get(['id', 'status', 'billing_period_start', 'billing_period_end'])
             // ISO-8601 so every browser's Date parser accepts it (Safari

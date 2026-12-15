@@ -138,7 +138,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
     fetchApi('/trainers', token),
     fetchApi('/service-packages', token),
     fetchApi('/promo-codes', token),
-    fetchApi('/members?per_page=1000&status=active', token),
+    fetchApi('/member-picker?status=active', token),
     fetchApi('/plan-promotions', token),
   ]);
 
@@ -156,7 +156,7 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
   const rawPayments = paymentsData?.data ?? paymentsData ?? [];
   const payments: Payment[] = rawPayments.map((p: any) => {
     const member = memberLookup[p.gym_member_id];
-    const profile = member?.user ?? member?.profile ?? {};
+    const profile = member ?? {};
     return {
       id: p.id,
       gym_member_id: p.gym_member_id,
@@ -191,15 +191,13 @@ export default async function PaymentsPage({ searchParams }: PageProps) {
 
   // Map members (rawMembers already defined above)
   const memberOptions: MemberOption[] = rawMembers.map((m: any) => {
-    const profile = m.user ?? m.profile ?? {};
-    const activeMembership = (m.memberships ?? []).find((ms: any) => ms.status === 'active');
-    const plan = activeMembership?.plan ?? null;
+    const plan = m.plan ?? null;
     return {
       id: m.id,
       member_number: String(m.member_number ?? ''),
-      full_name: profile.full_name ?? m.full_name ?? null,
-      email: profile.email ?? m.email ?? null,
-      active_membership_id: activeMembership?.id ?? null,
+      full_name: m.full_name ?? null,
+      email: m.email ?? null,
+      active_membership_id: m.active_membership_id ?? null,
       plan_name: plan?.name ?? null,
       plan_price: plan?.price ? Number(plan.price) : null,
       currency: plan?.currency ?? null,

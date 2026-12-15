@@ -68,7 +68,7 @@ export default async function AttendanceRoute() {
   const [attendanceData, branchesData, membersData, sessionsData] = await Promise.all([
     fetchApi('/attendance?limit=20', token),
     fetchApi('/branches', token),
-    fetchApi('/members?per_page=1000&status=active', token),
+    fetchApi('/member-picker?status=active', token),
     fetchApi('/sessions?date=' + new Date().toISOString().slice(0, 10), token),
   ]);
 
@@ -95,12 +95,11 @@ export default async function AttendanceRoute() {
 
   const rawMembers = membersData?.data ?? membersData ?? [];
   const members: MemberOption[] = rawMembers.map((m: any) => {
-    const activeMembership = (m.memberships ?? []).find((ms: any) => ms.status === 'active');
     return {
       id:            m.id,
       member_number: String(m.member_number ?? ''),
-      full_name:     m.user?.full_name ?? m.full_name ?? m.profile?.full_name ?? null,
-      plan_type:     activeMembership?.plan?.plan_type ?? null,
+      full_name:     m.full_name ?? null,
+      plan_type:     m.plan?.plan_type ?? null,
     };
   });
 

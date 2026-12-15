@@ -296,6 +296,8 @@ Route::middleware(['auth:sanctum', \App\Http\Middleware\RequireGymId::class, \Ap
     // as the list endpoints above, but behind the super-admin "Allow Members
     // Export" switch so the dashboard's export paths can be turned off per
     // gym without touching normal member management.
+    // Slim all-members list for pickers (attendance, payments, bookings).
+    Route::get('/member-picker', [MemberController::class, 'picker'])->middleware('permission:members|attendance|payments|classes,view');
     Route::get('/exports/members', [MemberController::class, 'index'])->middleware(['permission:members,view', 'members_export']);
     Route::get('/exports/memberships', [MembershipController::class, 'index'])->middleware(['permission:members,view', 'members_export']);
 

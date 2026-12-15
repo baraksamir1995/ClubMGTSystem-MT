@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { ShieldAlert } from 'lucide-react';
 import SignOutButton from '@/components/sign-out-button';
 import GymAccessWatcher from './gym-access-watcher';
+import PaymentReminderBanner, { type BillingReminder } from '@/components/billing/payment-reminder-banner';
 
 /**
  * Rendered by the dashboard layout INSTEAD of the dashboard whenever the
@@ -11,15 +12,28 @@ import GymAccessWatcher from './gym-access-watcher';
  * underneath to dismiss it to. The backend rejects the gym's API calls
  * independently (GYM_SUSPENDED).
  *
- * The internal suspension reason is never shown here. Users can only sign
- * out; the watcher swaps the dashboard back in once the gym is reactivated.
+ * The internal suspension reason is never shown here. Users can sign out,
+ * and the gym owner also sees any outstanding CLBY invoice with its
+ * "I have paid" action (those billing routes stay open while suspended).
+ * The watcher swaps the dashboard back in once the gym is reactivated.
  */
-export default async function GymSuspendedScreen({ membersExportEnabled }: { membersExportEnabled: boolean }) {
+export default async function GymSuspendedScreen({
+  membersExportEnabled,
+  reminders = [],
+}: {
+  membersExportEnabled: boolean;
+  reminders?: BillingReminder[];
+}) {
   const t = await getTranslations('layout.suspended');
 
   return (
-    <div className="min-h-screen bg-surface flex items-center justify-center p-6">
+    <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-4 p-6">
       <GymAccessWatcher status="suspended" membersExportEnabled={membersExportEnabled} />
+      {reminders.length > 0 && (
+        <div className="w-full max-w-xl">
+          <PaymentReminderBanner initial={reminders} allowDismiss={false} />
+        </div>
+      )}
       <div
         role="alertdialog"
         aria-modal="true"

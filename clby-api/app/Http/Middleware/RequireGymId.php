@@ -23,12 +23,16 @@ use Symfony\Component\HttpFoundation\Response;
 class RequireGymId
 {
     /**
-     * Recovery operations a suspended gym's users may still perform. Account
-     * deletion is a user right (App Store guideline 5.1.1(v)) that a gym
-     * suspension must not take away.
+     * Recovery operations a suspended gym's users may still perform, as
+     * "METHOD path-regex". Account deletion is a user right (App Store
+     * guideline 5.1.1(v)) that a suspension must not take away. The billing
+     * reminders let the owner see and report payment of the CLBY invoices a
+     * suspension is most often about (owner-only inside the controller).
      */
     private const SUSPENSION_ALLOWLIST = [
-        'DELETE api/members/account',
+        'DELETE #^api/members/account$#',
+        'GET #^api/billing/reminders$#',
+        'POST #^api/billing/reminders/[^/]+/(settle|dismiss)$#',
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -40,11 +44,23 @@ class RequireGymId
         }
 
         if (! GymAccess::bypasses($user)
-            && ! in_array($request->method().' '.$request->path(), self::SUSPENSION_ALLOWLIST, true)
+            && ! $this->isRecoveryOperation($request)
             && GymAccess::isSuspended($user->gym_id)) {
             return GymAccess::suspendedResponse($user);
         }
 
         return $next($request);
+    }
+
+    private function isRecoveryOperation(Request $request): bool
+    {
+        foreach (self::SUSPENSION_ALLOWLIST as $entry) {
+            [$method, $pattern] = explode(' ', $entry, 2);
+            if ($request->method() === $method && preg_match($pattern, $request->path())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

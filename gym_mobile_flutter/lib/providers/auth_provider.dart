@@ -324,6 +324,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await _service.deleteAccount();
       _runSignOutCallbacks();
+      GymSuspension.instance.clear();
       _userId = null;
       _profile = null;
       _gym = null;

@@ -51,8 +51,12 @@ export default async function MembersPage({ searchParams }: PageProps) {
   const sp = await searchParams;
   const view = sp.view === 'memberships' ? 'memberships' : 'members';
 
-  const { getStaffPermissions } = await import('@/lib/get-permissions');
+  const { getStaffPermissions, getMe } = await import('@/lib/get-permissions');
   const permissions = await getStaffPermissions(token);
+  // CLBY-level switch, read live from /me on every render. Hides the export
+  // actions; the backend /exports/* endpoints enforce it independently.
+  const me = await getMe(token);
+  const membersExportEnabled = me?.gym_access?.members_export_enabled !== false;
 
   // Memberships sub-tab fetches its own data client-side; the directory
   // tab still SSRs the first page so the initial paint is fast.
@@ -60,7 +64,7 @@ export default async function MembersPage({ searchParams }: PageProps) {
     return (
       <div className="space-y-5">
         <MembersModuleTabs />
-        <MembershipsTable />
+        <MembershipsTable membersExportEnabled={membersExportEnabled} />
       </div>
     );
   }
@@ -95,7 +99,7 @@ export default async function MembersPage({ searchParams }: PageProps) {
   return (
     <div className="space-y-5">
       <MembersModuleTabs />
-      <MembersTable members={members} initialPagination={pagination} permissions={permissions} />
+      <MembersTable members={members} initialPagination={pagination} permissions={permissions} membersExportEnabled={membersExportEnabled} />
     </div>
   );
 }

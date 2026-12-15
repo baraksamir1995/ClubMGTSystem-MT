@@ -3860,4 +3860,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get eventsErrPaidRegistration =>
       'هذا التسجيل مدفوع. يرجى التواصل مع الصالة للإلغاء واسترداد المبلغ.';
+
+  @override
+  String get gymSuspendedTitle => 'تم إيقاف النادي مؤقتاً';
+
+  @override
+  String get gymSuspendedMessage =>
+      'تم إيقاف الوصول إلى هذا النادي مؤقتاً. يرجى التواصل مع إدارة النادي للمساعدة.';
 }

@@ -17,6 +17,7 @@ import 'services/fresh_install_guard.dart';
 import 'services/notification_service.dart';
 import 'services/offline_attendance.dart';
 import 'features/offline/member_offline_controller.dart';
+import 'features/gym_access/gym_suspension_gate.dart';
 import 'router.dart';
 import 'utils/env.dart';
 import 'utils/theme.dart';
@@ -209,6 +210,8 @@ class _AppRootState extends State<_AppRoot> {
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         routerConfig: _router,
+        // Blocking layer for a CLBY-suspended gym, above every route.
+        builder: (context, child) => GymSuspensionGate(child: child ?? const SizedBox.shrink()),
       ),
     );
   }

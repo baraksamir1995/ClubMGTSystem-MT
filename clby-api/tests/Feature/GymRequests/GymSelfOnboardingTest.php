@@ -128,6 +128,7 @@ class GymSelfOnboardingTest extends TestCase
         (require database_path('migrations/2026_10_23_100000_create_gym_requests_table.php'))->up();
         (require database_path('migrations/2026_10_23_100100_add_expires_at_to_password_reset_tokens.php'))->up();
         (require database_path('migrations/2026_11_25_100000_add_branding_config_to_gym_requests.php'))->up();
+        (require database_path('migrations/2026_12_15_170203_add_access_controls_to_gyms.php'))->up();
     }
 
     /* ── factories ───────────────────────────────────────────────── */

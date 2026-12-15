@@ -23,6 +23,7 @@ class GymController extends Controller
     public function listPublic(): JsonResponse
     {
         $gyms = Gym::where('is_active', true)
+            ->where('operational_status', 'active')
             ->orderBy('name')
             ->get(['id', 'name', 'description', 'city', 'country', 'logo_url', 'cover_image_url', 'category', 'services']);
 

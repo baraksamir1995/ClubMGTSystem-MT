@@ -1,3 +1,4 @@
+import '../features/gym_access/gym_suspension.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
@@ -96,6 +97,15 @@ class ApiService {
   /// Only a Sanctum "Unauthenticated." answer to a request that carried our
   /// token means the session is dead. Other 401s (bad QR signature, wrong
   /// password, a request that went out without a token) leave it alone.
+  /// A CLBY super-admin suspension of the member's gym: every gym-scoped
+  /// call answers 403 GYM_SUSPENDED. Flag it app-wide so [GymSuspensionGate]
+  /// blocks the UI; the caller still gets its ApiException as before.
+  void _noteSuspension(int statusCode, Object? body) {
+    if (statusCode == 403 && body is Map && body['code']?.toString() == GymSuspension.code) {
+      GymSuspension.instance.markSuspended();
+    }
+  }
+
   Future<void> _handle401(http.Response response, Object? body) async {
     final sentToken = _memToken != null &&
         response.request?.headers['Authorization'] == 'Bearer $_memToken';
@@ -247,6 +257,7 @@ class ApiService {
     final body = decodeApiBody(response.statusCode, response.body);
     if (response.statusCode >= 400) {
       if (response.statusCode == 401) await _handle401(response, body);
+      _noteSuspension(response.statusCode, body);
       final msg = body is Map
           ? (body['message']?.toString() ?? body['error']?.toString() ?? 'Unknown error')
           : 'Unknown error';
@@ -440,6 +451,9 @@ class ApiService {
   Future<Profile?> getMemberProfile() async {
     final data = await _get('/api/me');
     if (data == null) return null;
+    // /api/me stays reachable while the gym is suspended and is the one
+    // place that can also lift the block after a reactivation.
+    GymSuspension.instance.applyMe(data);
     return Profile.fromJson(data as Map<String, dynamic>);
   }
 
@@ -1002,6 +1016,7 @@ class ApiService {
         return {'ok': true, ...data};
       }
       if (response.statusCode == 401) await _handle401(response, map);
+      _noteSuspension(response.statusCode, map);
       return {
         'ok': false,
         ...map,

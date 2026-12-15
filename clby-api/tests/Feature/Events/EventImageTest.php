@@ -25,6 +25,9 @@ class EventImageTest extends TestCase
         config(['filesystems.default' => 'local']);
         if (Schema::hasTable('events')) return;
 
+        // RequireGymId reads the gym's access controls on every gym-scoped call.
+        Schema::create('gyms', function ($t) { $t->uuid('id')->primary(); $t->string('name')->nullable(); });
+        (require database_path('migrations/2026_12_15_170203_add_access_controls_to_gyms.php'))->up();
         Schema::create('profiles', function ($t) {
             $t->uuid('id')->primary(); $t->string('email'); $t->string('full_name')->nullable();
             $t->string('role')->default('member'); $t->uuid('gym_id')->nullable();

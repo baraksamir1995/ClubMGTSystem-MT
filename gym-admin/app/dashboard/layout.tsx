@@ -11,6 +11,8 @@ import WhatsNewBell from '@/components/whats-new/whats-new-bell';
 import MutationListener from '@/components/mutation-listener';
 import HelpWidget from '@/components/help/help-widget';
 import GymTimezoneProvider from '@/components/gym-timezone-provider';
+import GymSuspendedScreen from '@/components/gym-access/gym-suspended-screen';
+import GymAccessWatcher from '@/components/gym-access/gym-access-watcher';
 import type { Metadata } from 'next';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
@@ -107,6 +109,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // Block dashboard access until password is changed
   if (me?.must_reset_password) redirect('/change-password');
+
+  // CLBY super-admin suspension: replace the whole dashboard (nav, pages,
+  // actions) with a blocking screen. Read live from /me on every render, so
+  // it applies to sessions that are already open; the API independently
+  // rejects this gym's calls with GYM_SUSPENDED.
+  const membersExportEnabled = me?.gym_access?.members_export_enabled !== false;
+  if (me?.gym_access?.status === 'suspended') {
+    return <GymSuspendedScreen membersExportEnabled={membersExportEnabled} />;
+  }
 
   // Get gym settings
   const settings = await fetchApi('/settings', token);
@@ -237,6 +248,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <div className="flex-1 min-w-0 overflow-auto flex flex-col">
         <GymTimezoneProvider timezone={settings?.timezone ?? 'Africa/Cairo'} />
         <MutationListener />
+        <GymAccessWatcher status="active" membersExportEnabled={membersExportEnabled} />
         {/* Dashboard header — hamburger (mobile only) at the inline-start,
             global controls + account dropdown at the inline-end. */}
         <header className="flex items-center justify-between lg:justify-end gap-1 px-4 sm:px-6 pt-3 -mb-3">

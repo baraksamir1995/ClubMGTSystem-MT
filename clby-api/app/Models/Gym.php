@@ -26,10 +26,22 @@ class Gym extends Model
         'cover_image_url', 'app_layout',
     ];
 
+    /**
+     * Internal to CLBY: the tenant-facing GymController returns the whole
+     * model to the gym's own admins, who must never see why or by whom
+     * their gym was suspended. Super-admin endpoints add these back
+     * explicitly. operational_status / suspended_at / members_export_enabled
+     * stay visible (the dashboard needs them) but, like is_active, are NOT
+     * in $fillable so a gym can never change them itself.
+     */
+    protected $hidden = ['suspension_reason', 'suspended_by'];
+
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'members_export_enabled' => 'boolean',
+            'suspended_at' => 'datetime',
             'mobile_payments_enabled' => 'boolean',
             'session_transfer_enabled' => 'boolean',
             'capacity_feature_enabled' => 'boolean',

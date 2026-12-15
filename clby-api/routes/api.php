@@ -292,6 +292,12 @@ Route::middleware(['auth:sanctum', \App\Http\Middleware\RequireGymId::class, \Ap
 
     // Aggregated memberships list — powers the Memberships sub-tab.
     Route::get('/memberships', [MembershipController::class, 'index'])->middleware('permission:members,view');
+    // Members export (Members list + Memberships tab). Same data and filters
+    // as the list endpoints above, but behind the super-admin "Allow Members
+    // Export" switch so the dashboard's export paths can be turned off per
+    // gym without touching normal member management.
+    Route::get('/exports/members', [MemberController::class, 'index'])->middleware(['permission:members,view', 'members_export']);
+    Route::get('/exports/memberships', [MembershipController::class, 'index'])->middleware(['permission:members,view', 'members_export']);
 
     // Membership management (admin)
     Route::post('/memberships/assign', [MembershipController::class, 'assign'])->middleware('permission:members,create');
@@ -594,6 +600,11 @@ Route::prefix('super-admin')->middleware(['auth:sanctum', \App\Http\Middleware\R
     Route::post('/gyms', [SuperAdminController::class, 'store']);
     Route::patch('/gyms/{id}', [SuperAdminController::class, 'update']);
     Route::post('/gyms/{id}/toggle-active', [SuperAdminController::class, 'toggleActive']);
+    // Access & feature controls (suspension + members export) and their audit trail.
+    Route::post('/gyms/{id}/suspend', [SuperAdminController::class, 'suspend']);
+    Route::post('/gyms/{id}/reactivate', [SuperAdminController::class, 'reactivate']);
+    Route::patch('/gyms/{id}/features', [SuperAdminController::class, 'updateFeatures']);
+    Route::get('/gyms/{id}/control-events', [SuperAdminController::class, 'controlEvents']);
     Route::delete('/gyms/{id}', [SuperAdminController::class, 'destroy']);
 
     // Self-onboarding review queue

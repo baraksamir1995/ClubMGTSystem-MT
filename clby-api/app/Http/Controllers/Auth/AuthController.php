@@ -84,7 +84,9 @@ class AuthController extends Controller
             ],
             'date_of_birth' => 'nullable|date',
             'gender' => 'nullable|string|in:male,female,other',
-            'gym_id' => ['nullable', 'uuid', Rule::exists('gyms', 'id')->where('is_active', true)],
+            // A suspended gym takes no new sign-ups (same "not found" answer as
+            // an unlisted one — the suspension itself is not disclosed).
+            'gym_id' => ['nullable', 'uuid', Rule::exists('gyms', 'id')->where('is_active', true)->where('operational_status', 'active')],
         ]);
 
         $userId = Str::uuid()->toString();
@@ -444,7 +446,19 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json($request->user());
+        // /me sits outside the gym-scoped groups, so it stays reachable for a
+        // suspended gym's users and is how the dashboard and app learn about
+        // the suspension (and the export switch) without a dedicated call.
+        // Read live from the gyms row — never from the token.
+        $user = $request->user();
+        $access = \App\Support\GymAccess::forGym($user->gym_id);
+
+        return response()->json(array_merge($user->toArray(), [
+            'gym_access' => $access ? [
+                'status' => $access['status'],
+                'members_export_enabled' => $access['members_export_enabled'],
+            ] : null,
+        ]));
     }
 
     public function updateProfile(Request $request): JsonResponse

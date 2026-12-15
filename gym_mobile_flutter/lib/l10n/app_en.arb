@@ -2117,5 +2117,13 @@
   "eventsErrConfigurationInvalid": "That option is no longer available. Please choose another.",
   "eventsErrPlanRequired": "This event is only open to members on specific plans.",
   "eventsErrPaymentRequired": "This event requires payment.",
-  "eventsErrPaidRegistration": "This registration is paid. Please contact the gym to cancel and get a refund."
+  "eventsErrPaidRegistration": "This registration is paid. Please contact the gym to cancel and get a refund.",
+  "gymSuspendedTitle": "Gym Temporarily Suspended",
+  "gymSuspendedMessage": "Access to this gym has been temporarily suspended. Please contact your gym management for further assistance.",
+  "@gymSuspendedTitle": {
+    "description": "Title of the blocking screen shown when CLBY has suspended the member's gym."
+  },
+  "@gymSuspendedMessage": {
+    "description": "Body of the blocking gym-suspended screen."
+  }
 }

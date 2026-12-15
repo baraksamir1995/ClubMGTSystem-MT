@@ -1,3 +1,4 @@
+import '../features/gym_access/gym_suspension.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -75,6 +76,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _onSessionRevoked() {
     if (_userId == null) return;
     _runSignOutCallbacks();
+    GymSuspension.instance.clear();
     _userId = null;
     _profile = null;
     _gym = null;
@@ -231,6 +233,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     AnalyticsService.instance.logEvent('logout');
     AnalyticsService.instance.setUserId(null);
     _runSignOutCallbacks();
+    GymSuspension.instance.clear();
     _userId = null;
     _profile = null;
     _gym = null;
@@ -244,6 +247,9 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _profile?.gymId != null) {
       refreshGym();
+      // Picks up a gym suspension (or its lifting) made while the app was
+      // in the background, even if the next screen makes no API call.
+      refreshProfileQuietly();
     }
   }
 

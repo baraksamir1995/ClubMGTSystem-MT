@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, Building2, Users, GitBranch, ToggleLeft, ToggleRight, Trash2, RefreshCw, X, Eye, EyeOff } from 'lucide-react';
+import Link from 'next/link';
+import { Plus, Building2, Users, GitBranch, ToggleLeft, ToggleRight, Trash2, RefreshCw, X, Eye, EyeOff, Settings2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiErrorMessage, networkErrorMessage, responseErrorMessage } from '@/lib/api-error';
 
@@ -12,6 +13,8 @@ interface GymRow {
   country: string | null;
   logo_url: string | null;
   is_active: boolean;
+  operational_status?: 'active' | 'suspended';
+  members_export_enabled?: boolean;
   members_count: number;
   branches_count: number;
   max_branches: number;
@@ -263,15 +266,21 @@ export default function SuperAdminPage() {
                     )}
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-fg">{gym.name}</p>
+                    <Link href={`/super-admin/gyms/${gym.id}`} className="text-sm font-semibold text-fg hover:text-brand">{gym.name}</Link>
                     {(gym.city || gym.country) && (
                       <p className="text-xs text-fg-faint">{[gym.city, gym.country].filter(Boolean).join(', ')}</p>
                     )}
                   </div>
                 </div>
-                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${gym.is_active ? 'bg-success-soft text-success' : 'bg-surface-3 text-fg-muted'}`}>
-                  {gym.is_active ? 'Active' : 'Inactive'}
-                </span>
+                {gym.operational_status === 'suspended' ? (
+                  <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-danger-soft text-danger">Suspended</span>
+                ) : (
+                  // is_active = listed in the public directory / open to self-registration.
+                  // It never blocked access; suspension lives on the gym page.
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${gym.is_active ? 'bg-success-soft text-success' : 'bg-surface-3 text-fg-muted'}`}>
+                    {gym.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                )}
               </div>
 
               {/* Stats */}
@@ -302,7 +311,12 @@ export default function SuperAdminPage() {
 
               {/* Actions */}
               <div className="flex items-center gap-1 pt-1 border-t border-line">
+                <Link href={`/super-admin/gyms/${gym.id}`}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs text-fg-muted hover:text-brand hover:bg-brand/10 rounded-lg transition-colors">
+                  <Settings2 className="w-3.5 h-3.5" aria-hidden /> Manage
+                </Link>
                 <button onClick={() => toggleActive(gym)} disabled={togglingId === gym.id}
+                  title="Show or hide this gym in the public gym directory and self-registration"
                   className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs text-fg-muted hover:text-brand hover:bg-brand/10 rounded-lg transition-colors disabled:opacity-40">
                   {gym.is_active
                     ? <><ToggleRight className="w-3.5 h-3.5" aria-hidden /> Deactivate</>

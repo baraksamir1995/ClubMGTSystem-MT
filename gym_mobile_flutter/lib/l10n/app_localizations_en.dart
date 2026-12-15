@@ -3856,4 +3856,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get eventsErrPaidRegistration =>
       'This registration is paid. Please contact the gym to cancel and get a refund.';
+
+  @override
+  String get gymSuspendedTitle => 'Gym Temporarily Suspended';
+
+  @override
+  String get gymSuspendedMessage =>
+      'Access to this gym has been temporarily suspended. Please contact your gym management for further assistance.';
 }

@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { Download, FileText, Table2, CheckSquare, Square } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import toast from 'react-hot-toast';
 import { Avatar, Badge, type BadgeProps, Button, Modal } from '@/components/ui';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 
 interface MemberWithProfile {
   id: string;
@@ -23,6 +25,10 @@ interface MemberWithProfile {
 
 interface Props {
   members: MemberWithProfile[];   // already filtered list from the table
+  /** The table's current query (page/filters). The rows written to the file
+   *  are re-read through /api/members/export with it, so generating an export
+   *  always passes the gym's "Allow Members Export" check on the server. */
+  exportQuery: string;
   onClose: () => void;
 }
 
@@ -73,8 +79,9 @@ async function downloadExcel(rows: ReturnType<typeof toRow>[]) {
   XLSX.writeFile(wb, `members_export_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-export default function ExportModal({ members, onClose }: Props) {
+export default function ExportModal({ members, exportQuery, onClose }: Props) {
   const t = useTranslations('members.exportModal');
+  const tErr = useTranslations('common.errors');
   const tc = useTranslations('common');
   const [selected, setSelected] = useState<Set<string>>(() => new Set(members.map(m => m.id)));
   const [format, setFormat] = useState<Format>('csv');
@@ -100,7 +107,18 @@ export default function ExportModal({ members, onClose }: Props) {
     if (selected.size === 0) return;
     setLoading(true);
     try {
-      const rows = members.filter(m => selected.has(m.id)).map(toRow);
+      let fresh: MemberWithProfile[];
+      try {
+        const res = await fetch(`/api/members/export?${exportQuery}`);
+        const json = await res.json().catch(() => null);
+        if (!res.ok) { toast.error(apiErrorMessage(json, res.status, tErr)); return; }
+        fresh = json?.members ?? [];
+      } catch {
+        toast.error(networkErrorMessage(tErr));
+        return;
+      }
+      const rows = fresh.filter(m => selected.has(m.id)).map(toRow);
+      if (rows.length === 0) { toast.error(tErr('notFound')); return; }
       if (format === 'csv') downloadCSV(rows);
       else await downloadExcel(rows);
       onClose();

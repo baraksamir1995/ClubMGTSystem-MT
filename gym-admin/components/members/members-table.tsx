@@ -55,6 +55,8 @@ interface Props {
   members: MemberWithProfile[];
   initialPagination?: PaginationMeta;
   permissions: Permission[] | null;
+  /** Super-admin "Allow Members Export" switch for this gym (from /me). */
+  membersExportEnabled: boolean;
 }
 
 // Status → Badge variant. Anything not active/suspended reads as neutral.
@@ -66,7 +68,7 @@ const statusVariant: Record<string, BadgeProps['variant']> = {
   cancelled: 'neutral',
 };
 
-export default function MembersTable({ members: initialMembers, initialPagination, permissions }: Props) {
+export default function MembersTable({ members: initialMembers, initialPagination, permissions, membersExportEnabled }: Props) {
   const t = useTranslations('members.list');
   const tc = useTranslations('common');
   const tErr = useTranslations('common.errors');
@@ -109,15 +111,20 @@ export default function MembersTable({ members: initialMembers, initialPaginatio
   // SearchInput owns its own debounce; this mirrors the value it emits.
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  // Fetch members from API
-  const fetchMembers = useCallback(async (p = 1) => {
-    setLoading(true);
+  const buildParams = useCallback((p: number) => {
     const params = new URLSearchParams();
     params.set('page', String(p));
     params.set('limit', String(PAGE_SIZE));
     if (debouncedSearch) params.set('search', debouncedSearch);
     if (statusFilter !== 'all') params.set('status', statusFilter);
     params.set('sort', sort);
+    return params;
+  }, [debouncedSearch, statusFilter, sort]);
+
+  // Fetch members from API
+  const fetchMembers = useCallback(async (p = 1) => {
+    setLoading(true);
+    const params = buildParams(p);
 
     try {
       const res = await fetch(`/api/members?${params}`);
@@ -132,7 +139,7 @@ export default function MembersTable({ members: initialMembers, initialPaginatio
       }
     } catch { /* silent */ }
     setLoading(false);
-  }, [debouncedSearch, statusFilter, sort, tErr]);
+  }, [buildParams, tErr]);
 
   // Re-fetch when filters change (reset to page 1)
   // Skip the first render — server already provided initialMembers
@@ -235,9 +242,11 @@ export default function MembersTable({ members: initialMembers, initialPaginatio
             <p className="text-sm text-fg-muted mt-0.5">{t('subtitle', { total })}</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={() => setExportOpen(true)} leftIcon={<Download className="w-4 h-4" />}>
-              {tc('export')}
-            </Button>
+            {membersExportEnabled && (
+              <Button variant="secondary" onClick={() => setExportOpen(true)} leftIcon={<Download className="w-4 h-4" />}>
+                {tc('export')}
+              </Button>
+            )}
             {can(permissions, 'members', 'create') && (
               <Button variant="primary" onClick={openCreate} leftIcon={<Plus className="w-4 h-4" />}>
                 {t('addMember')}
@@ -300,7 +309,9 @@ export default function MembersTable({ members: initialMembers, initialPaginatio
       </div>
 
       {modalOpen && <MemberModal member={editingMember} onClose={closeModal} />}
-      {exportOpen && <ExportModal members={members} onClose={() => setExportOpen(false)} />}
+      {exportOpen && membersExportEnabled && (
+        <ExportModal members={members} exportQuery={buildParams(page).toString()} onClose={() => setExportOpen(false)} />
+      )}
     </>
   );
 }

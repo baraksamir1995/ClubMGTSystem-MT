@@ -1115,5 +1115,7 @@
   "eventsErrConfigurationInvalid": "هذا الخيار لم يعد متاحًا. يرجى اختيار خيار آخر.",
   "eventsErrPlanRequired": "هذه الفعالية متاحة فقط لأعضاء باقات محددة.",
   "eventsErrPaymentRequired": "هذه الفعالية تتطلب الدفع.",
-  "eventsErrPaidRegistration": "هذا التسجيل مدفوع. يرجى التواصل مع الصالة للإلغاء واسترداد المبلغ."
+  "eventsErrPaidRegistration": "هذا التسجيل مدفوع. يرجى التواصل مع الصالة للإلغاء واسترداد المبلغ.",
+  "gymSuspendedTitle": "تم إيقاف النادي مؤقتاً",
+  "gymSuspendedMessage": "تم إيقاف الوصول إلى هذا النادي مؤقتاً. يرجى التواصل مع إدارة النادي للمساعدة."
 }

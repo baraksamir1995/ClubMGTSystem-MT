@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import { useTranslations } from 'next-intl';
 import { fmtDateGym as fmtDate } from '@/lib/time';
 import { escapeCsv } from '@/lib/csv';
+import { apiErrorMessage } from '@/lib/api-error';
 import {
   Avatar,
   Badge,
@@ -164,9 +165,12 @@ const STATUS_VARIANT: Record<DisplayStatus, BadgeProps['variant']> = {
   cancelled:     'neutral',
 };
 
-export default function MembershipsTable() {
+class ExportError extends Error {}
+
+export default function MembershipsTable({ membersExportEnabled }: { membersExportEnabled: boolean }) {
   const t = useTranslations('members.memberships');
   const tc = useTranslations('common');
+  const tErr = useTranslations('common.errors');
 
   const PLAN_TYPES = [
     { value: 'all',              label: t('planType.all') },
@@ -337,37 +341,46 @@ export default function MembershipsTable() {
   const exportCsv = async () => {
     if (total === 0) { toast.error(t('toast.nothingToExport')); return; }
 
+    // Rows always come from /api/memberships/export (never straight from
+    // table state) so every export passes the gym's "Allow Members Export"
+    // check on the server. A checkbox selection re-reads the visible page and
+    // keeps exactly the selected rows.
     let exportRows: MembershipRow[];
-    if (selected.size > 0) {
-      exportRows = rows.filter(r => selected.has(r.id));
-    } else {
-      setExporting(true);
-      const toastId = toast.loading(t('toast.exporting'));
-      try {
+    setExporting(true);
+    const toastId = toast.loading(t('toast.exporting'));
+    try {
+      const params = buildParams();
+      const collected: MembershipRow[] = [];
+      if (selected.size > 0) {
+        params.set('page', String(page));
+        params.set('limit', String(PAGE_SIZE));
+        const res = await fetch(`/api/memberships/export?${params}`);
+        const data: ApiResponse = await res.json().catch(() => ({} as ApiResponse));
+        if (!res.ok) throw new ExportError(apiErrorMessage(data, res.status, tErr));
+        collected.push(...(data.data ?? []).filter(r => selected.has(r.id)));
+      } else {
         // API caps limit at 200, so page through the filtered set.
-        const params = buildParams();
         params.set('limit', '200');
-        const collected: MembershipRow[] = [];
         let p = 1;
         let pages = 1;
         do {
           params.set('page', String(p));
-          const res = await fetch(`/api/memberships?${params}`);
-          const data: ApiResponse = await res.json();
-          if (!res.ok) throw new Error(data.error ?? 'failed');
+          const res = await fetch(`/api/memberships/export?${params}`);
+          const data: ApiResponse = await res.json().catch(() => ({} as ApiResponse));
+          if (!res.ok) throw new ExportError(apiErrorMessage(data, res.status, tErr));
           collected.push(...(data.data ?? []));
           pages = data.pagination?.pages ?? 1;
           p += 1;
         } while (p <= pages);
-        exportRows = collected;
-        toast.dismiss(toastId);
-      } catch {
-        toast.dismiss(toastId);
-        toast.error(t('toast.exportFailed'));
-        return;
-      } finally {
-        setExporting(false);
       }
+      exportRows = collected;
+      toast.dismiss(toastId);
+    } catch (e) {
+      toast.dismiss(toastId);
+      toast.error(e instanceof ExportError ? e.message : t('toast.exportFailed'));
+      return;
+    } finally {
+      setExporting(false);
     }
 
     if (exportRows.length === 0) { toast.error(t('toast.nothingToExport')); return; }
@@ -671,15 +684,17 @@ export default function MembershipsTable() {
         >
           {t('refresh')}
         </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={exportCsv}
-          disabled={exporting}
-          leftIcon={<Download className="w-3.5 h-3.5" />}
-        >
-          {selected.size > 0 ? t('exportSelected', { count: selected.size }) : t('export')}
-        </Button>
+        {membersExportEnabled && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={exportCsv}
+            disabled={exporting}
+            leftIcon={<Download className="w-3.5 h-3.5" />}
+          >
+            {selected.size > 0 ? t('exportSelected', { count: selected.size }) : t('export')}
+          </Button>
+        )}
       </div>
 
       {/* Date range filters (collapsible) */}

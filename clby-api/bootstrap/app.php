@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'verified_member' => \App\Http\Middleware\RequireVerifiedEmail::class,
             'coach' => \App\Http\Middleware\RequireCoachRole::class,
+            'members_export' => \App\Http\Middleware\RequireMembersExport::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

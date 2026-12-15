@@ -6714,6 +6714,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This registration is paid. Please contact the gym to cancel and get a refund.'**
   String get eventsErrPaidRegistration;
+
+  /// Title of the blocking screen shown when CLBY has suspended the member's gym.
+  ///
+  /// In en, this message translates to:
+  /// **'Gym Temporarily Suspended'**
+  String get gymSuspendedTitle;
+
+  /// Body of the blocking gym-suspended screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Access to this gym has been temporarily suspended. Please contact your gym management for further assistance.'**
+  String get gymSuspendedMessage;
 }
 
 class _AppLocalizationsDelegate
